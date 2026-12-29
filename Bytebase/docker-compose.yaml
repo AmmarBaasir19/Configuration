@@ -1,0 +1,28 @@
+name: data-governance
+services:
+  bytebase:
+    image: bytebase/bytebase:latest
+    container_name: data-governance-server
+    restart: unless-stopped
+    init: true
+
+    environment:
+      TZ: ${TZ}
+      PG_URL: "postgresql://admin:admin_postgres_kbbkbu@postgres_server:5432/bytebase_db"
+
+    ports:
+      - "127.0.0.1:8089:8080"
+
+    volumes:
+      - bytebase_data:/var/opt/bytebase
+
+    networks:
+      - server_net
+
+volumes:
+  bytebase_data:
+    name: bytebase_data
+
+networks:
+  server_net:
+    external: true

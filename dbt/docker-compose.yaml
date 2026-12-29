@@ -1,0 +1,20 @@
+name: dbt-tools
+services:
+  dbt:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: kb-dbt:1.0
+    working_dir: /usr/app/dbt
+    volumes:
+       - ./project:/usr/app/dbt
+       - ./profiles:/root/.dbt:ro
+    env_file:
+      - .env
+    networks:
+      - kb_server
+  
+networks:
+  kb_server:
+    external: True
+

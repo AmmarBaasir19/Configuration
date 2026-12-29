@@ -1,0 +1,112 @@
+name: ch_server
+services:
+  bronze:
+    image: clickhouse/clickhouse-server:latest
+    container_name: clickhouse_bronze
+    hostname: bronze
+    ports:
+      - "8123:8123"
+      - "9005:9000"
+    environment:
+      CLICKHOUSE_USER: ${USERNAME_CLICKHOUSE}
+      CLICKHOUSE_PASSWORD: ${PASSWORD_CLICKHOUSE}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - bronze_data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    cap_add:
+      - SYS_NICE
+      - NET_ADMIN
+      - IPC_LOCK
+    networks:
+      - server_net
+    restart: unless-stopped
+
+  silver:
+    image: clickhouse/clickhouse-server:latest
+    container_name: clickhouse_silver
+    hostname: silver
+    ports:
+      - "8124:8123"
+      - "9006:9000"
+    environment:
+      CLICKHOUSE_USER: ${USERNAME_CLICKHOUSE}
+      CLICKHOUSE_PASSWORD: ${PASSWORD_CLICKHOUSE}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - silver_data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    cap_add:
+      - SYS_NICE
+      - NET_ADMIN
+      - IPC_LOCK
+    networks:
+      - server_net
+    restart: unless-stopped
+
+  gold:
+    image: clickhouse/clickhouse-server:latest
+    container_name: clickhouse_gold
+    hostname: gold
+    ports:
+      - "8125:8123"
+      - "9007:9000"
+    environment:
+      CLICKHOUSE_USER: ${USERNAME_CLICKHOUSE}
+      CLICKHOUSE_PASSWORD: ${PASSWORD_CLICKHOUSE}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - gold_data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    cap_add:
+      - SYS_NICE
+      - NET_ADMIN
+      - IPC_LOCK
+    networks:
+      - server_net
+    restart: unless-stopped
+
+  platinum:
+    image: clickhouse/clickhouse-server:latest
+    container_name: clickhouse_platinum
+    hostname: platinum
+    ports:
+      - "8126:8123"
+      - "9008:9000"
+    environment:
+      CLICKHOUSE_USER: ${USERNAME_CLICKHOUSE}
+      CLICKHOUSE_PASSWORD: ${PASSWORD_CLICKHOUSE}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - platinum_data:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    cap_add:
+      - SYS_NICE
+      - NET_ADMIN
+      - IPC_LOCK
+    networks:
+      - server_net
+    restart: unless-stopped
+
+volumes:
+  bronze_data:
+  silver_data:
+  gold_data:
+  platinum_data:
+
+networks:
+  server_net:
+    name: server_net
+    external: true

@@ -1,0 +1,15 @@
+services:
+  evidently:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: evidently
+
+    ports:
+      - "8000"
+
+    volumes:
+      - ./workspace:/app/workspace
+
+    restart: unless-stopped

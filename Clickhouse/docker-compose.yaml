@@ -22,7 +22,7 @@ services:
       - NET_ADMIN
       - IPC_LOCK
     networks:
-      - server_net
+      - ${NETWORK_NAME}
     restart: unless-stopped
 
   silver:
@@ -47,7 +47,7 @@ services:
       - NET_ADMIN
       - IPC_LOCK
     networks:
-      - server_net
+      - ${NETWORK_NAME}
     restart: unless-stopped
 
   gold:
@@ -72,7 +72,7 @@ services:
       - NET_ADMIN
       - IPC_LOCK
     networks:
-      - server_net
+      - ${NETWORK_NAME}
     restart: unless-stopped
 
   platinum:
@@ -97,7 +97,7 @@ services:
       - NET_ADMIN
       - IPC_LOCK
     networks:
-      - server_net
+      - ${NETWORK_NAME}
     restart: unless-stopped
 
 volumes:
@@ -107,6 +107,6 @@ volumes:
   platinum_data:
 
 networks:
-  server_net:
-    name: server_net
-    external: true
+  app_network:
+    name: ${NETWORK_NAME}
+    external:

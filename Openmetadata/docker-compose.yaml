@@ -1,0 +1,182 @@
+name: openmetadata
+
+x-om-environment: &om-environment
+  OPENMETADATA_CLUSTER_NAME: openmetadata
+  SERVER_PORT: "8585"
+  SERVER_ADMIN_PORT: "8586"
+  LOG_LEVEL: INFO
+
+  # PostgreSQL Configuration
+  DB_DRIVER_CLASS: org.postgresql.Driver
+  DB_SCHEME: ${DB_SCHEME}
+  DB_HOST: ${DB_HOST}
+  DB_PORT: ${DB_PORT}
+  OM_DATABASE: ${OM_DATABASE}
+  DB_USER: ${DB_USER}
+  DB_USER_PASSWORD: ${DB_USER_PASSWORD}
+  DB_PARAMS: "sslmode=disable"
+
+  # Elasticsearch Configuration
+  SEARCH_TYPE: elasticsearch
+  ELASTICSEARCH_HOST: elasticsearch
+  ELASTICSEARCH_PORT: "9200"
+  ELASTICSEARCH_SCHEME: http
+
+  # Authentication Configuration
+  AUTHENTICATION_PROVIDER: basic
+  AUTHENTICATION_PUBLIC_KEYS: '["http://localhost:8585/api/v1/system/config/jwks"]'
+  AUTHORIZER_CLASS_NAME: org.openmetadata.service.security.DefaultAuthorizer
+  AUTHORIZER_REQUEST_FILTER: org.openmetadata.service.security.JwtFilter
+  AUTHORIZER_ADMIN_PRINCIPALS: '["admin"]'
+  AUTHORIZER_INGESTION_PRINCIPALS: '["ingestion-bot"]'
+  AUTHORIZER_PRINCIPAL_DOMAIN: open-metadata.org
+  AUTHENTICATION_ENABLE_SELF_SIGNUP: "false"
+
+  # Ingestion Configuration
+  PIPELINE_SERVICE_CLIENT_ENABLED: "true"
+  PIPELINE_SERVICE_CLIENT_CLASS_NAME: org.openmetadata.service.clients.pipeline.airflow.AirflowRESTClient
+  PIPELINE_SERVICE_CLIENT_ENDPOINT: http://ingestion:8080
+  SERVER_HOST_API_URL: http://openmetadata-server:8585/api
+
+  AIRFLOW_USERNAME: ${AIRFLOW_USERNAME}
+  AIRFLOW_PASSWORD: ${AIRFLOW_PASSWORD}
+
+  OPENMETADATA_HEAP_OPTS: "-Xms1G -Xmx1G"
+
+services:
+  # ==============================
+  # Elasticsearch
+  # ==============================
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.0
+    container_name: openmetadata_elasticsearch
+    restart: unless-stopped
+
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms1g -Xmx1g"
+
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+
+    healthcheck:
+      test: [ "CMD-SHELL", "curl -fsS http://localhost:9200/_cluster/health?pretty | grep status | grep -qE 'green|yellow'" ]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+    networks:
+      - ${NETWORK_NAME}
+
+  # ==============================
+  # Database Migration
+  # ==============================
+  execute-migrate-all:
+    image: docker.getcollate.io/openmetadata/server:2.1.0
+    container_name: openmetadata_migration
+
+    command:
+      - "./bootstrap/openmetadata-ops.sh"
+      - "migrate"
+
+    environment: *om-environment
+
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+    networks:
+      - ${NETWORK_NAME}
+
+  # ==============================
+  # OpenMetadata Server
+  # ==============================
+  openmetadata-server:
+    image: docker.getcollate.io/openmetadata/server:2.1.0
+    container_name: openmetadata_server
+    restart: unless-stopped
+    environment: *om-environment
+    ports:
+      - "8585:8585"
+
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+      execute-migrate-all:
+        condition: service_completed_successfully
+
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "--spider", "http://localhost:8586/healthcheck" ]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+
+    networks:
+      - ${NETWORK_NAME}
+
+  # ==============================
+  # OpenMetadata Ingestion (Airflow)
+  # ==============================
+  ingestion:
+    image: docker.getcollate.io/openmetadata/ingestion:2.1.0
+    container_name: openmetadata_ingestion
+    restart: unless-stopped
+
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__API__AUTH_BACKENDS: "airflow.api.auth.backend.basic_auth,airflow.api.auth.backend.session"
+      AIRFLOW__OPENMETADATA_AIRFLOW_APIS__DAG_GENERATED_CONFIGS: /opt/airflow/dag_generated_configs
+
+      DB_SCHEME: ${DB_SCHEME}
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT}
+
+      AIRFLOW_DB: ${AIRFLOW_DB}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_USER_PASSWORD}
+
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_USERNAME}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_PASSWORD}
+
+    entrypoint: [ "/bin/bash" ]
+
+    command:
+      - "/opt/airflow/ingestion_dependency.sh"
+
+    ports:
+      - "9098:8080"
+
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+      openmetadata-server:
+        condition: service_started
+
+    volumes:
+      - ingestion-dags:/opt/airflow/dags
+      - ingestion-configs:/opt/airflow/dag_generated_configs
+      - ingestion-tmp:/tmp
+
+    networks:
+      - ${NETWORK_NAME}
+
+# ==============================
+# Networks
+# ==============================
+networks:
+  om-network:
+    driver: bridge
+
+# ==============================
+# Volumes
+# ==============================
+volumes:
+  postgres-data:
+  elasticsearch-data:
+  ingestion-dags:
+  ingestion-configs:
+  ingestion-tmp:
